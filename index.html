@@ -203,9 +203,8 @@ table.tbl td:first-child,table.tbl th:first-child{text-align:left; position:stic
         </div>
         <div class="seg seg-lg" id="rankAsOf" style="display:none;margin-left:8px">
           <button data-asof="0" class="on">최신</button>
-          <button data-asof="10">10일 전 대비</button>
-          <button data-asof="30">30일 전 대비</button>
         </div>
+        <input type="date" class="sel" id="rankAsOfSel" style="display:none;margin-left:6px" title="비교 기준일 선택">
       </div>
     </div>
     <div class="rk-picker">
@@ -643,18 +642,12 @@ function annualSparkPts(){
   return pts;
 }
 function deltaNum(x,dec){ if(x==null) return '<span class="chg z">–</span>'; const s=x>0?'+':''; const cls=x>0?'u':x<0?'d':'z'; return `<span class="chg ${cls}">${s}${x.toFixed(dec)}</span>`; }
-function asOfCutoff(nDays){
-  const keys=rkPeriods('d'); if(!keys.length) return null;
-  const last=keys[keys.length-1];
-  const dt=new Date(Date.UTC(+last.slice(0,4),+last.slice(4,6)-1,+last.slice(6,8)));
-  dt.setUTCDate(dt.getUTCDate()-nDays);
-  const tgt=`${dt.getUTCFullYear()}${String(dt.getUTCMonth()+1).padStart(2,'0')}${String(dt.getUTCDate()).padStart(2,'0')}`;
-  let c=null; for(const k of keys){ if(k<=tgt) c=k; else break; } return c;
-}
+function snapDaily(target){ const keys=rkPeriods('d'); let c=null; for(const k of keys){ if(k<=target) c=k; else break; } return c; }
 function renderAnnual(){
   const cur=annualRows(), rows=cur.rows, first=cur.first, last=cur.last;
   const rng=`${+first.slice(4,6)}/${+first.slice(6,8)}~${+last.slice(4,6)}/${+last.slice(6,8)}`;
-  const _n=+state.rankAsOf||0; let baseCut=_n>0?asOfCutoff(_n):null; if(baseCut===last)baseCut=null;
+  let baseCut=(state.rankAsOf&&state.rankAsOf!=='0')?snapDaily(state.rankAsOf):null;
+  if(baseCut&&baseCut>=last) baseCut=null;
   const base=baseCut?annualRows(baseCut):null; const cmp=!!base, baseMap={};
   const bl=baseCut?`${+baseCut.slice(4,6)}/${+baseCut.slice(6,8)}`:'';
   const me=rows.find(r=>r.id===355);
@@ -663,20 +656,20 @@ function renderAnnual(){
     const meA=disp.find(r=>r.id===355);
     if(cmp){ const bd=base.rows.slice().sort((a,b)=>b.ashare-a.ashare); bd.forEach((r,i)=>r.arank=i+1); bd.forEach(r=>baseMap[r.id]={arank:r.arank,ashare:r.ashare}); }
     let hd=`<b>${first.slice(0,4)} 누적 (${rng}) · 커버리지 보정</b> · CNTV <span class="big">${meA?meA.arank:'-'}위</span><b>/15</b> · 보정 점유율 <b>${meA?meA.ashare.toFixed(3):'—'}</b>`;
-    if(cmp&&meA){ const mb=baseMap[355]; const dR=mb?(mb.arank-meA.arank):null; const dS=mb?(meA.ashare-mb.ashare):null; hd+=` · <span style="color:var(--ink-3)">${bl} 대비</span> ${chgHtml(dR)} ${deltaNum(dS,3)}`; }
+    if(cmp&&meA){ const mb=baseMap[355]; const dR=mb?(mb.arank-meA.arank):null; const dS=mb?(meA.ashare-mb.ashare):null; hd+=` · <span style="color:var(--ink-3)">${bl}시점 <b>${mb?mb.ashare.toFixed(3):'—'}</b> 대비</span> ${chgHtml(dR)} ${deltaNum(dS,3)}`; }
     hd+=` · <span style="color:var(--ink-3);font-size:11px">티어 가입자수 보정(참고)·공식순위 아님</span>`;
     $('#rankHead').innerHTML=hd;
-    let h='<table class="rtbl"><thead><tr><th>순위</th><th>채널</th><th>평균 점유율</th><th>보정 점유율</th>'+(cmp?`<th>${bl}대비<br>순위</th><th>${bl}대비<br>보정점유율</th>`:'<th>원순위대비</th>')+'<th>누적일</th></tr></thead><tbody>';
-    disp.forEach(r=>{let extra;if(cmp){const mb=baseMap[r.id];const dR=mb?(mb.arank-r.arank):null;const dS=mb?(r.ashare-mb.ashare):null;extra=`<td>${chgHtml(dR)}</td><td class="num">${deltaNum(dS,3)}</td>`;}else{const d=r.rrank-r.arank;extra=`<td>${chgHtml(d)}</td>`;}h+=`<tr class="${r.id===355?'me':''}"><td><span class="rnk">${r.arank}</span></td><td>${R.names[r.id]}${r.id===355?' <b style="color:var(--accent)">◀</b>':''}</td><td class="num">${r.share.toFixed(3)}</td><td class="num">${r.ashare.toFixed(3)}</td>${extra}<td class="num" style="color:var(--ink-3);font-size:11.5px">${r.days}일</td></tr>`;});
+    let h='<table class="rtbl"><thead><tr><th>순위</th><th>채널</th><th>평균 점유율</th><th>보정 점유율</th>'+(cmp?`<th>${bl}시점<br>보정점유율</th><th>증감</th><th>순위Δ</th>`:'<th>원순위대비</th>')+'<th>누적일</th></tr></thead><tbody>';
+    disp.forEach(r=>{let extra;if(cmp){const mb=baseMap[r.id];const dR=mb?(mb.arank-r.arank):null;const dS=mb?(r.ashare-mb.ashare):null;extra=`<td class="num">${mb?mb.ashare.toFixed(3):'—'}</td><td class="num">${deltaNum(dS,3)}</td><td>${chgHtml(dR)}</td>`;}else{const d=r.rrank-r.arank;extra=`<td>${chgHtml(d)}</td>`;}h+=`<tr class="${r.id===355?'me':''}"><td><span class="rnk">${r.arank}</span></td><td>${R.names[r.id]}${r.id===355?' <b style="color:var(--accent)">◀</b>':''}</td><td class="num">${r.share.toFixed(3)}</td><td class="num">${r.ashare.toFixed(3)}</td>${extra}<td class="num" style="color:var(--ink-3);font-size:11.5px">${r.days}일</td></tr>`;});
     h+='</tbody></table>';
     $('#rankTable').innerHTML=h;
   } else {
     if(cmp){ base.rows.forEach(r=>baseMap[r.id]={rrank:r.rrank,rate:r.rate}); }
     let hd=`<b>${first.slice(0,4)} 누적 (${rng})</b> · CNTV <span class="big">${me?me.rrank:'-'}위</span><b>/15</b> · 평균 시청률 <b>${me?me.rate.toFixed(3):'—'}</b>`;
-    if(cmp&&me){ const mb=baseMap[355]; const dR=mb?(mb.rrank-me.rrank):null; const dS=mb?(me.rate-mb.rate):null; hd+=` · <span style="color:var(--ink-3)">${bl} 대비</span> ${chgHtml(dR)} ${deltaNum(dS,3)}`; }
+    if(cmp&&me){ const mb=baseMap[355]; const dR=mb?(mb.rrank-me.rrank):null; const dS=mb?(me.rate-mb.rate):null; hd+=` · <span style="color:var(--ink-3)">${bl}시점 <b>${mb?mb.rate.toFixed(3):'—'}</b> 대비</span> ${chgHtml(dR)} ${deltaNum(dS,3)}`; }
     $('#rankHead').innerHTML=hd;
-    let h='<table class="rtbl"><thead><tr><th>순위</th><th>채널</th><th>평균 시청률</th><th>평균 점유율</th>'+(cmp?`<th>${bl}대비<br>순위</th><th>${bl}대비<br>시청률</th>`:'')+'<th>누적일</th></tr></thead><tbody>';
-    rows.forEach(r=>{let extra='';if(cmp){const mb=baseMap[r.id];const dR=mb?(mb.rrank-r.rrank):null;const dS=mb?(r.rate-mb.rate):null;extra=`<td>${chgHtml(dR)}</td><td class="num">${deltaNum(dS,3)}</td>`;}h+=`<tr class="${r.id===355?'me':''}"><td><span class="rnk">${r.rrank}</span></td><td>${R.names[r.id]}${r.id===355?' <b style="color:var(--accent)">◀</b>':''}</td><td class="num">${r.rate.toFixed(3)}</td><td class="num">${r.share.toFixed(3)}</td>${extra}<td class="num" style="color:var(--ink-3);font-size:11.5px">${r.days}일</td></tr>`;});
+    let h='<table class="rtbl"><thead><tr><th>순위</th><th>채널</th><th>평균 시청률</th>'+(cmp?`<th>${bl}시점<br>누적</th><th>증감</th><th>순위Δ</th>`:'')+'<th>평균 점유율</th><th>누적일</th></tr></thead><tbody>';
+    rows.forEach(r=>{let extra='';if(cmp){const mb=baseMap[r.id];const dR=mb?(mb.rrank-r.rrank):null;const dS=mb?(r.rate-mb.rate):null;extra=`<td class="num">${mb?mb.rate.toFixed(3):'—'}</td><td class="num">${deltaNum(dS,3)}</td><td>${chgHtml(dR)}</td>`;}h+=`<tr class="${r.id===355?'me':''}"><td><span class="rnk">${r.rrank}</span></td><td>${R.names[r.id]}${r.id===355?' <b style="color:var(--accent)">◀</b>':''}</td><td class="num">${r.rate.toFixed(3)}</td>${extra}<td class="num">${r.share.toFixed(3)}</td><td class="num" style="color:var(--ink-3);font-size:11.5px">${r.days}일</td></tr>`;});
     h+='</tbody></table>';
     $('#rankTable').innerHTML=h;
   }
@@ -723,9 +716,11 @@ function renderRankAll(){
   const pick=['rkPrev','rkSel','rkNext'].map(id=>document.getElementById(id));
   const adj=document.getElementById('rankAdj');
   const asof=document.getElementById('rankAsOf');
-  if(state.rankUnit==='y'){ if(adj)adj.style.display=''; if(asof)asof.style.display=''; pick.forEach(e=>{if(e)e.style.display='none';}); renderRank(); return; }
+  const asofSel=document.getElementById('rankAsOfSel');
+  if(state.rankUnit==='y'){ if(adj)adj.style.display=''; if(asof)asof.style.display=''; if(asofSel)asofSel.style.display=''; pick.forEach(e=>{if(e)e.style.display='none';}); renderRank(); return; }
   if(adj)adj.style.display='none';
   if(asof)asof.style.display='none';
+  if(asofSel)asofSel.style.display='none';
   pick.forEach(e=>{if(e)e.style.display='';});
   const keys=rkPeriods(state.rankUnit);
   if(!keys.includes(state.rankPeriod)) state.rankPeriod=keys[keys.length-1];
@@ -742,7 +737,8 @@ seg('#trendRange','data-r',v=>{state.tRange=v==='all'?'all':+v;renderTrend();});
 seg('#progPeriod','data-r',v=>{state.pPeriod=v==='all'?'all':+v;state.prog=null;renderProg();renderProgTrend();});
 seg('#rankUnit','data-u',v=>{state.rankUnit=v;const ks=rkPeriods(v);state.rankPeriod=ks[ks.length-1];renderRankAll();});
 seg('#rankAdj','data-a',v=>{state.rankAdj=v;renderRank();});
-seg('#rankAsOf','data-asof',v=>{state.rankAsOf=v;renderRank();});
+document.querySelector('#rankAsOf button[data-asof="0"]').onclick=function(){state.rankAsOf='0';this.classList.add('on');const s=$('#rankAsOfSel');if(s)s.value='';renderRank();};
+$('#rankAsOfSel').onchange=function(e){const v=e.target.value?e.target.value.replace(/-/g,''):'';const b=document.querySelector('#rankAsOf button[data-asof="0"]');if(v){state.rankAsOf=v;if(b)b.classList.remove('on');}else{state.rankAsOf='0';if(b)b.classList.add('on');}renderRank();};
 $('#rkSel').onchange=e=>{state.rankPeriod=e.target.value;renderRank();};
 $('#rkPrev').onclick=()=>{const ks=rkPeriods(state.rankUnit),i=ks.indexOf(state.rankPeriod);if(i>0){state.rankPeriod=ks[i-1];$('#rkSel').value=state.rankPeriod;renderRank();}};
 $('#rkNext').onclick=()=>{const ks=rkPeriods(state.rankUnit),i=ks.indexOf(state.rankPeriod);if(i<ks.length-1){state.rankPeriod=ks[i+1];$('#rkSel').value=state.rankPeriod;renderRank();}};
@@ -758,7 +754,7 @@ addEventListener('scroll',()=>hideTip(),true);
   $('#rangeLbl').textContent=`${mdw(dates[0])} ~ ${mdw(lastIso)} (${dates.length}일)`;
   $('#updLbl').textContent=mdw(lastIso);
   // ranking: default to latest period of daily
-  if(R&&R.rate3&&R.rate3.d){const dk=Object.keys(R.rate3.d).sort();state.rankPeriod=dk[dk.length-1];}
+  if(R&&R.rate3&&R.rate3.d){const dk=Object.keys(R.rate3.d).sort();state.rankPeriod=dk[dk.length-1];const inp=$('#rankAsOfSel');if(inp&&dk.length){const fmt=k=>`${k.slice(0,4)}-${k.slice(4,6)}-${k.slice(6,8)}`;inp.min=fmt(dk[0]);inp.max=fmt(dk[dk.length-1]);}}
 })();
 function renderAll(){renderKPI();renderDay();renderHeat();renderTrend();renderProg();renderRankAll();if($('#tblBox').style.display!=='none'&&$('#tblBox').innerHTML)renderTable();}
 renderAll();
