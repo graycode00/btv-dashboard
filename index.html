@@ -209,7 +209,6 @@ table.tbl td:first-child,table.tbl th:first-child{text-align:left; position:stic
       <span style="color:var(--ink-3)">~</span>
       <input type="text" class="sel" id="rankEnd" placeholder="끝 YYYY-MM-DD" style="width:150px" inputmode="numeric">
       <button class="navbtn" id="rankApply" style="width:auto;padding:0 12px">적용</button>
-      <button class="navbtn" id="rankReset" style="width:auto;padding:0 12px">전체</button>
     </div>
     <div class="rk-picker">
       <button class="navbtn" id="rkPrev" title="이전 기간">‹</button>
@@ -650,6 +649,7 @@ function snapDaily(target){ const keys=rkPeriods('d'); let c=null; for(const k o
 function snapDailyGE(target){ const keys=rkPeriods('d'); for(const k of keys){ if(k>=target) return k; } return null; }
 function renderAnnual(){
   const SH='background:rgba(120,130,150,.14)';
+  const rd=x=>+x.toFixed(3);
   const full=annualRows(), frows=full.rows, ffirst=full.first, flast=full.last;
   let lo=state.rankStart?snapDailyGE(state.rankStart):null;
   let hi=state.rankEnd?snapDaily(state.rankEnd):null;
@@ -668,7 +668,7 @@ function renderAnnual(){
     const meA=disp.find(r=>r.id===355);
     if(cmp){ const bd=frows.slice().sort((a,b)=>b.ashare-a.ashare); bd.forEach((r,i)=>r.arank=i+1); bd.forEach(r=>baseMap[r.id]={arank:r.arank,ashare:r.ashare}); }
     let hd=`<b>${first.slice(0,4)} 누적 (${rng}) · 커버리지 보정</b> · CNTV <span class="big">${meA?meA.arank:'-'}위</span><b>/15</b>`;
-    if(cmp&&meA){ const mb=baseMap[355]; const dR=mb?(meA.arank-mb.arank):null; const dS=mb?(mb.ashare-meA.ashare):null; hd+=` · 선택기간 보정점유율 <b>${meA.ashare.toFixed(3)}</b> → 전체(${frng}) <b>${mb?mb.ashare.toFixed(3):'—'}</b> ${chgHtml(dR)} ${deltaNum(dS,3)}`; }
+    if(cmp&&meA){ const mb=baseMap[355]; const dR=mb?(meA.arank-mb.arank):null; const dS=mb?(rd(mb.ashare)-rd(meA.ashare)):null; hd+=` · 선택기간 보정점유율 <b>${meA.ashare.toFixed(3)}</b> → 전체(${frng}) <b>${mb?mb.ashare.toFixed(3):'—'}</b> ${chgHtml(dR)} ${deltaNum(dS,3)}`; }
     else { hd+=` · 보정 점유율 <b>${meA?meA.ashare.toFixed(3):'—'}</b>`; }
     hd+=` · <span style="color:var(--ink-3);font-size:11px">티어 가입자수 보정(참고)·공식순위 아님</span>`;
     $('#rankHead').innerHTML=hd;
@@ -676,20 +676,20 @@ function renderAnnual(){
       +(cmp?`<th>선택기간<br>평균점유율</th><th>선택기간<br>보정점유율</th><th style="${SH}">전체<br>보정점유율</th><th>증감</th><th>순위Δ</th>`
            :`<th>평균 점유율</th><th>보정 점유율</th><th>원순위대비</th>`)
       +'</tr></thead><tbody>';
-    disp.forEach(r=>{let cells;if(cmp){const mb=baseMap[r.id];const dR=mb?(r.arank-mb.arank):null;const dS=mb?(mb.ashare-r.ashare):null;cells=`<td class="num">${r.share.toFixed(3)}</td><td class="num">${r.ashare.toFixed(3)}</td><td class="num" style="${SH}">${mb?mb.ashare.toFixed(3):'—'}</td><td class="num">${deltaNum(dS,3)}</td><td>${chgHtml(dR)}</td>`;}else{const d=r.rrank-r.arank;cells=`<td class="num">${r.share.toFixed(3)}</td><td class="num">${r.ashare.toFixed(3)}</td><td>${chgHtml(d)}</td>`;}h+=`<tr class="${r.id===355?'me':''}"><td><span class="rnk">${r.arank}</span></td><td>${R.names[r.id]}${r.id===355?' <b style="color:var(--accent)">◀</b>':''}</td>${cells}</tr>`;});
+    disp.forEach(r=>{let cells;if(cmp){const mb=baseMap[r.id];const dR=mb?(r.arank-mb.arank):null;const dS=mb?(rd(mb.ashare)-rd(r.ashare)):null;cells=`<td class="num">${r.share.toFixed(3)}</td><td class="num">${r.ashare.toFixed(3)}</td><td class="num" style="${SH}">${mb?mb.ashare.toFixed(3):'—'}</td><td class="num">${deltaNum(dS,3)}</td><td>${chgHtml(dR)}</td>`;}else{const d=r.rrank-r.arank;cells=`<td class="num">${r.share.toFixed(3)}</td><td class="num">${r.ashare.toFixed(3)}</td><td>${chgHtml(d)}</td>`;}h+=`<tr class="${r.id===355?'me':''}"><td><span class="rnk">${r.arank}</span></td><td>${R.names[r.id]}${r.id===355?' <b style="color:var(--accent)">◀</b>':''}</td>${cells}</tr>`;});
     h+='</tbody></table>';
     $('#rankTable').innerHTML=h;
   } else {
     if(cmp){ frows.forEach(r=>baseMap[r.id]={rrank:r.rrank,rate:r.rate}); }
     let hd=`<b>${first.slice(0,4)} 누적 (${rng})</b> · CNTV <span class="big">${me?me.rrank:'-'}위</span><b>/15</b>`;
-    if(cmp&&me){ const mb=baseMap[355]; const dR=mb?(me.rrank-mb.rrank):null; const dS=mb?(mb.rate-me.rate):null; hd+=` · 선택기간 시청률 <b>${me.rate.toFixed(3)}</b> → 전체(${frng}) <b>${mb?mb.rate.toFixed(3):'—'}</b> ${chgHtml(dR)} ${deltaNum(dS,3)}`; }
+    if(cmp&&me){ const mb=baseMap[355]; const dR=mb?(me.rrank-mb.rrank):null; const dS=mb?(rd(mb.rate)-rd(me.rate)):null; hd+=` · 선택기간 시청률 <b>${me.rate.toFixed(3)}</b> → 전체(${frng}) <b>${mb?mb.rate.toFixed(3):'—'}</b> ${chgHtml(dR)} ${deltaNum(dS,3)}`; }
     else { hd+=` · 평균 시청률 <b>${me?me.rate.toFixed(3):'—'}</b>`; }
     $('#rankHead').innerHTML=hd;
     let h='<table class="rtbl"><thead><tr><th>순위</th><th>채널</th>'
       +(cmp?`<th>선택기간<br>평균시청률</th><th>선택기간<br>평균점유율</th><th style="${SH}">전체<br>평균시청률</th><th>증감</th><th>순위Δ</th>`
            :`<th>평균 시청률</th><th>평균 점유율</th>`)
       +'</tr></thead><tbody>';
-    rows.forEach(r=>{let cells;if(cmp){const mb=baseMap[r.id];const dR=mb?(r.rrank-mb.rrank):null;const dS=mb?(mb.rate-r.rate):null;cells=`<td class="num">${r.rate.toFixed(3)}</td><td class="num">${r.share.toFixed(3)}</td><td class="num" style="${SH}">${mb?mb.rate.toFixed(3):'—'}</td><td class="num">${deltaNum(dS,3)}</td><td>${chgHtml(dR)}</td>`;}else{cells=`<td class="num">${r.rate.toFixed(3)}</td><td class="num">${r.share.toFixed(3)}</td>`;}h+=`<tr class="${r.id===355?'me':''}"><td><span class="rnk">${r.rrank}</span></td><td>${R.names[r.id]}${r.id===355?' <b style="color:var(--accent)">◀</b>':''}</td>${cells}</tr>`;});
+    rows.forEach(r=>{let cells;if(cmp){const mb=baseMap[r.id];const dR=mb?(r.rrank-mb.rrank):null;const dS=mb?(rd(mb.rate)-rd(r.rate)):null;cells=`<td class="num">${r.rate.toFixed(3)}</td><td class="num">${r.share.toFixed(3)}</td><td class="num" style="${SH}">${mb?mb.rate.toFixed(3):'—'}</td><td class="num">${deltaNum(dS,3)}</td><td>${chgHtml(dR)}</td>`;}else{cells=`<td class="num">${r.rate.toFixed(3)}</td><td class="num">${r.share.toFixed(3)}</td>`;}h+=`<tr class="${r.id===355?'me':''}"><td><span class="rnk">${r.rrank}</span></td><td>${R.names[r.id]}${r.id===355?' <b style="color:var(--accent)">◀</b>':''}</td>${cells}</tr>`;});
     h+='</tbody></table>';
     $('#rankTable').innerHTML=h;
   }
@@ -752,13 +752,13 @@ seg('#trendMode','data-m',v=>{state.tMode=v;renderTrend();});
 seg('#trendRange','data-r',v=>{state.tRange=v==='all'?'all':+v;renderTrend();});
 seg('#progPeriod','data-r',v=>{state.pPeriod=v==='all'?'all':+v;state.prog=null;renderProg();renderProgTrend();});
 seg('#rankUnit','data-u',v=>{state.rankUnit=v;const ks=rkPeriods(v);state.rankPeriod=ks[ks.length-1];renderRankAll();});
-seg('#rankAdj','data-a',v=>{state.rankAdj=v;renderRank();});
+seg('#rankAdj','data-a',v=>{state.rankAdj=v;state.rankStart='';state.rankEnd='';const s=$('#rankStart'),e=$('#rankEnd');if(s)s.value='';if(e)e.value='';renderRank();});
 function parseYmd(s){const d=(s||'').replace(/[^0-9]/g,'');return d.length===8?d:'';}
 function applyRange(){state.rankStart=parseYmd($('#rankStart').value);state.rankEnd=parseYmd($('#rankEnd').value);renderRank();}
 $('#rankApply').onclick=applyRange;
 $('#rankStart').onkeydown=e=>{if(e.key==='Enter')applyRange();};
 $('#rankEnd').onkeydown=e=>{if(e.key==='Enter')applyRange();};
-$('#rankReset').onclick=()=>{state.rankStart='';state.rankEnd='';$('#rankStart').value='';$('#rankEnd').value='';renderRank();};
+
 $('#rkSel').onchange=e=>{state.rankPeriod=e.target.value;renderRank();};
 $('#rkPrev').onclick=()=>{const ks=rkPeriods(state.rankUnit),i=ks.indexOf(state.rankPeriod);if(i>0){state.rankPeriod=ks[i-1];$('#rkSel').value=state.rankPeriod;renderRank();}};
 $('#rkNext').onclick=()=>{const ks=rkPeriods(state.rankUnit),i=ks.indexOf(state.rankPeriod);if(i<ks.length-1){state.rankPeriod=ks[i+1];$('#rkSel').value=state.rankPeriod;renderRank();}};
